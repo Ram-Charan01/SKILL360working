@@ -34,6 +34,12 @@ from interview_prep import (
 )
 from github_analyzer import analyze_github_profile
 from portfolio_analyzer import analyze_portfolio
+from certificate_analyzer import (
+    verify_certificate_url,
+    analyze_certificate_text,
+    scan_github_certificates
+)
+from activity_tracker import get_activity_tracker, ActivityTracker, format_activity_for_display
 # Lazy import for NER to avoid Python 3.14 compatibility issues with spaCy
 # Will be imported only when needed and if compatible
 
@@ -954,11 +960,251 @@ if st.session_state.github_data:
                     st.markdown(f"**Examples:**")
                     for example in rec['examples']:
                         st.markdown(f"  • {example}")
+        
+        # Certificate Scanning from GitHub
+        st.markdown('---')
+        st.markdown('### 🎓 Detected Certificates')
+        
+        github_certificates = scan_github_certificates(github_data)
+        
+        if github_certificates:
+            st.success(f"Found {len(github_certificates)} certificate(s) in GitHub profile!")
+            
+            for idx, cert in enumerate(github_certificates, 1):
+                with st.expander(f"📜 Certificate {idx}: {cert.get('platform', 'Unknown Platform')}"):
+                    cert_cols = st.columns([2, 1])
+                    
+                    with cert_cols[0]:
+                        st.markdown(f"**Platform:** {cert.get('platform', 'Unknown')}")
+                        st.markdown(f"**Category:** {cert.get('category', 'Unknown')}")
+                        st.markdown(f"**Source:** {cert.get('source', 'Unknown')}")
+                        if cert.get('url'):
+                            st.markdown(f"**Verification URL:** [Verify]({cert['url']})")
+                    
+                    with cert_cols[1]:
+                        trust_score = cert.get('trust_score', 0) * 100
+                        if cert.get('verified'):
+                            st.success(f"✅ Verified")
+                            st.metric("Trust Score", f"{trust_score:.0f}%")
+                        else:
+                            st.info(f"ℹ️ {cert.get('verification_status', 'Detected')}")
+                            st.metric("Trust Score", f"{trust_score:.0f}%")
+                    
+                    st.markdown(f"*{cert.get('message', 'Certificate detected')}*")
+        else:
+            st.info("💡 No certificates detected in GitHub profile. You can add them manually below!")
     
     st.markdown('---')
 
 elif github_username and not analyze_button:
-    st.info("👆 Click 'Analyze GitHub Profile' to fetch your GitHub statistics")
+    st.info("👆 Click 'Analyze' to fetch your GitHub statistics")
+
+st.divider()
+
+# Certificate Validation Section
+st.markdown('## 🎓 Certificate Validation & Analysis')
+st.markdown('Validate your certificates through URL verification or file upload. Extract skills and add credibility to your profile.')
+
+# Initialize session state for certificates
+if 'validated_certificates' not in st.session_state:
+    st.session_state.validated_certificates = []
+
+cert_tab1, cert_tab2, cert_tab3 = st.tabs(['🔗 URL Verification', '📤 Upload Certificate', '📋 View All'])
+
+# Tab 1: URL Verification
+with cert_tab1:
+    st.markdown('### Verify Certificate by URL')
+    st.markdown('Paste the verification URL from platforms like Coursera, edX, Credly, AWS, etc.')
+    
+    cert_url_col1, cert_url_col2 = st.columns([4, 1])
+    
+    with cert_url_col1:
+        cert_url = st.text_input(
+            '🔗 Certificate Verification URL',
+            placeholder='e.g., https://coursera.org/verify/ABC123XYZ',
+            help='Paste the verification URL from your certificate',
+            key='cert_url_input'
+        )
+    
+    with cert_url_col2:
+        st.markdown('<div style="height: 1.8rem;"></div>', unsafe_allow_html=True)
+        verify_url_button = st.button('🔍 Verify', type='primary', use_container_width=True, key='verify_url_btn')
+    
+    if verify_url_button and cert_url:
+        with st.spinner('🔍 Verifying certificate with platform...'):
+            cert_result = verify_certificate_url(cert_url)
+            
+            if cert_result.get('verified'):
+                st.success(f"✅ {cert_result.get('message', 'Certificate verified!')}")
+                
+                # Add to session state
+                if cert_result not in st.session_state.validated_certificates:
+                    st.session_state.validated_certificates.append(cert_result)
+                
+                # Display certificate details
+                cert_col1, cert_col2 = st.columns([2, 1])
+                
+                with cert_col1:
+                    st.markdown(f"**Platform:** {cert_result.get('platform', 'Unknown')}")
+                    st.markdown(f"**Category:** {cert_result.get('category', 'Unknown')}")
+                    st.markdown(f"**Verification Method:** {cert_result.get('method', 'Unknown')}")
+                
+                with cert_col2:
+                    trust_score = cert_result.get('trust_score', 0) * 100
+                    st.metric('Trust Score', f"{trust_score:.0f}%")
+                    st.metric('Status', cert_result.get('verification_status', 'Verified'))
+            
+            elif cert_result.get('platform') != 'Unknown':
+                st.info(f"ℹ️ {cert_result.get('message', 'Certificate detected')}")
+                
+                # Add to session state
+                if cert_result not in st.session_state.validated_certificates:
+                    st.session_state.validated_certificates.append(cert_result)
+                
+                cert_col1, cert_col2 = st.columns([2, 1])
+                
+                with cert_col1:
+                    st.markdown(f"**Platform:** {cert_result.get('platform', 'Unknown')}")
+                    st.markdown(f"**Category:** {cert_result.get('category', 'Unknown')}")
+                
+                with cert_col2:
+                    trust_score = cert_result.get('trust_score', 0) * 100
+                    st.metric('Trust Score', f"{trust_score:.0f}%")
+            
+            else:
+                st.warning(f"⚠️ {cert_result.get('message', 'Could not verify certificate')}")
+                st.info("💡 **Tip:** Make sure you're using the official verification URL from the platform")
+
+# Tab 2: Upload Certificate
+with cert_tab2:
+    st.markdown('### Upload Certificate File')
+    st.markdown('Upload a PDF or text file of your certificate for analysis.')
+    
+    cert_file = st.file_uploader(
+        'Choose certificate file',
+        type=['pdf', 'txt'],
+        help='Supported formats: PDF, TXT',
+        key='cert_file_upload'
+    )
+    
+    if cert_file:
+        with st.spinner('📄 Analyzing certificate...'):
+            # Extract text from file
+            if cert_file.type == 'application/pdf':
+                cert_text = extract_text_from_pdf(cert_file)
+            elif cert_file.type == 'text/plain':
+                cert_text = cert_file.read().decode('utf-8')
+            else:
+                cert_text = None
+            
+            if cert_text and len(cert_text) > 20:
+                cert_analysis = analyze_certificate_text(cert_text, source='PDF Upload')
+                
+                if 'error' not in cert_analysis:
+                    st.success(f"✅ Certificate analyzed successfully!")
+                    
+                    # Add to session state
+                    if cert_analysis not in st.session_state.validated_certificates:
+                        st.session_state.validated_certificates.append(cert_analysis)
+                    
+                    # Display analysis
+                    st.markdown('---')
+                    st.markdown(f"### 📜 {cert_analysis.get('certificate_name', 'Certificate')}")
+                    
+                    analysis_col1, analysis_col2 = st.columns([2, 1])
+                    
+                    with analysis_col1:
+                        st.markdown(f"**Platform:** {cert_analysis.get('platform', 'Unknown')}")
+                        st.markdown(f"**Category:** {cert_analysis.get('platform_category', 'Unknown')}")
+                        
+                        if cert_analysis.get('completion_date') != 'Date not found':
+                            st.markdown(f"**Completion Date:** {cert_analysis.get('completion_date')}")
+                        
+                        if cert_analysis.get('skills'):
+                            st.markdown(f"**Skills Identified:** {', '.join(cert_analysis['skills'][:8])}")
+                        
+                        if cert_analysis.get('verification_url'):
+                            st.markdown(f"**Verification URL:** [Verify]({cert_analysis['verification_url']})")
+                    
+                    with analysis_col2:
+                        credibility = cert_analysis.get('credibility_score', 0.5) * 100
+                        st.metric('Credibility', f"{credibility:.0f}%")
+                        st.metric('Level', cert_analysis.get('credibility_level', 'Unknown'))
+                        if cert_analysis.get('verified'):
+                            st.success('✅ Verified')
+                        else:
+                            st.info('ℹ️ Detected')
+                else:
+                    st.error('❌ Could not analyze certificate. Please check the file.')
+            else:
+                st.error('❌ Could not extract text from certificate. Please try a different file.')
+
+# Tab 3: View All Certificates
+with cert_tab3:
+    st.markdown('### 📋 All Validated Certificates')
+    
+    if st.session_state.validated_certificates:
+        st.success(f"You have {len(st.session_state.validated_certificates)} validated certificate(s)!")
+        
+        # Collect all skills from certificates
+        all_cert_skills = set()
+        
+        for idx, cert in enumerate(st.session_state.validated_certificates, 1):
+            with st.expander(f"📜 Certificate {idx}: {cert.get('platform', 'Unknown Platform')}"):
+                cert_display_col1, cert_display_col2 = st.columns([2, 1])
+                
+                with cert_display_col1:
+                    if cert.get('certificate_name'):
+                        st.markdown(f"**Name:** {cert['certificate_name']}")
+                    
+                    st.markdown(f"**Platform:** {cert.get('platform', 'Unknown')}")
+                    st.markdown(f"**Category:** {cert.get('category') or cert.get('platform_category', 'Unknown')}")
+                    st.markdown(f"**Source:** {cert.get('source', 'Unknown')}")
+                    
+                    if cert.get('skills'):
+                        skills_list = cert['skills']
+                        st.markdown(f"**Skills:** {', '.join(skills_list)}")
+                        all_cert_skills.update(skills_list)
+                    
+                    if cert.get('completion_date') and cert['completion_date'] != 'Date not found':
+                        st.markdown(f"**Date:** {cert['completion_date']}")
+                    
+                    if cert.get('url') or cert.get('verification_url'):
+                        url = cert.get('url') or cert.get('verification_url')
+                        st.markdown(f"**URL:** [View Certificate]({url})")
+                
+                with cert_display_col2:
+                    trust = (cert.get('trust_score') or cert.get('credibility_score', 0.5)) * 100
+                    st.metric('Trust/Credibility', f"{trust:.0f}%")
+                    
+                    if cert.get('verified'):
+                        st.success('✅ Verified')
+                    else:
+                        st.info('ℹ️ Detected')
+                
+                # Delete button
+                if st.button(f'🗑️ Remove', key=f'remove_cert_{idx}'):
+                    st.session_state.validated_certificates.pop(idx - 1)
+                    st.rerun()
+        
+        # Summary of skills
+        if all_cert_skills:
+            st.markdown('---')
+            st.markdown('### 💼 Skills Proven by Certificates')
+            st.markdown(f"**{len(all_cert_skills)} skills** demonstrated through verified certificates:")
+            
+            skills_display = ', '.join(sorted(all_cert_skills))
+            st.info(skills_display)
+            
+            st.markdown('💡 *These skills add credibility to your resume and portfolio!*')
+    
+    else:
+        st.info('No certificates validated yet. Use the tabs above to add certificates!')
+        st.markdown('**Supported platforms:**')
+        st.markdown('• Coursera, edX, Udemy')
+        st.markdown('• AWS, Google Cloud, Microsoft Azure')
+        st.markdown('• Credly, LinkedIn Learning')
+        st.markdown('• Meta, IBM, and more!')
 
 st.divider()
 
@@ -2316,3 +2562,471 @@ if resume_text and jd_text and resume_skills and jd_skills:
 
 else:
     st.info('Upload both resume and Job Description files to see skill match analysis and improvement suggestions.')
+
+
+# =====================================================
+# 🏆 EXTRACURRICULAR ACTIVITIES TRACKING
+# =====================================================
+st.markdown("---")
+st.markdown("---")
+st.subheader("🏆 Extracurricular Activities")
+st.markdown("Track hackathons, club work, freelancing, volunteering, and speaking engagements to showcase your complete profile")
+
+# Initialize session state for activities
+if 'activities' not in st.session_state:
+    st.session_state.activities = []
+
+# Get activity tracker
+tracker = get_activity_tracker()
+
+# Create tabs for different activity management features
+activity_tab1, activity_tab2, activity_tab3, activity_tab4, activity_tab5 = st.tabs([
+    "➕ Add Activity",
+    "🔗 Import from Devpost",
+    "🔍 Detect from GitHub",
+    "📊 View All Activities",
+    "📈 Analytics"
+])
+
+# Tab 1: Manual Activity Addition
+with activity_tab1:
+    st.markdown("### Add New Activity")
+    
+    # Activity type selector
+    activity_type = st.selectbox(
+        "Activity Type",
+        options=list(tracker.ACTIVITY_TYPES.keys()),
+        format_func=lambda x: f"{tracker.ACTIVITY_TYPES[x]['emoji']} {tracker.ACTIVITY_TYPES[x]['name']}"
+    )
+    
+    type_info = tracker.ACTIVITY_TYPES[activity_type]
+    
+    st.markdown(f"**{type_info['emoji']} {type_info['name']} Details**")
+    
+    activity_data = {'type': activity_type}
+    
+    # Dynamic form based on activity type
+    if activity_type == 'hackathon':
+        col1, col2 = st.columns(2)
+        with col1:
+            activity_data['name'] = st.text_input("Hackathon Name*", placeholder="e.g., HackMIT 2024")
+            activity_data['project_name'] = st.text_input("Project Name*", placeholder="e.g., EduAI Platform")
+            activity_data['date'] = str(st.date_input("Date", datetime.now()))
+        with col2:
+            activity_data['position'] = st.selectbox(
+                "Position/Result",
+                ["Winner (1st Place)", "Runner Up (2nd/3rd)", "Finalist/Top 10", "Participant"]
+            )
+            activity_data['award'] = st.text_input("Award (if any)", placeholder="e.g., Best Use of AI")
+            activity_data['proof_url'] = st.text_input("Proof URL (Devpost/GitHub)", placeholder="https://devpost.com/...")
+        
+        activity_data['tech_stack'] = st.text_input(
+            "Tech Stack Used*",
+            placeholder="e.g., Python, React, TensorFlow, AWS"
+        )
+        activity_data['description'] = st.text_area(
+            "Project Description",
+            placeholder="Describe what you built and the impact...",
+            height=100
+        )
+    
+    elif activity_type == 'club':
+        col1, col2 = st.columns(2)
+        with col1:
+            activity_data['organization'] = st.text_input("Club/Organization Name*", placeholder="e.g., Google Developer Student Club")
+            activity_data['role'] = st.text_input("Your Role*", placeholder="e.g., President, Technical Lead")
+            activity_data['start_date'] = str(st.date_input("Start Date", datetime.now() - timedelta(days=180)))
+        with col2:
+            end_present = st.checkbox("Currently Active")
+            if end_present:
+                activity_data['end_date'] = "Present"
+            else:
+                activity_data['end_date'] = str(st.date_input("End Date", datetime.now()))
+        
+        activity_data['description'] = st.text_area(
+            "Responsibilities & Impact*",
+            placeholder="Describe your role, responsibilities, and achievements...",
+            height=100
+        )
+        activity_data['achievements'] = st.text_area(
+            "Key Achievements",
+            placeholder="• Organized 10+ technical workshops\n• Grew membership from 50 to 200 students",
+            height=80
+        )
+    
+    elif activity_type == 'freelance':
+        col1, col2 = st.columns(2)
+        with col1:
+            activity_data['project_name'] = st.text_input("Project Name*", placeholder="e.g., E-commerce Platform")
+            activity_data['client'] = st.text_input("Client/Platform", placeholder="e.g., Upwork, Fiverr, Direct")
+            activity_data['duration'] = st.text_input("Duration", placeholder="e.g., 3 months, 100 hours")
+        with col2:
+            activity_data['earnings'] = st.text_input("Earnings (optional)", placeholder="e.g., $2000")
+            activity_data['proof_url'] = st.text_input("Portfolio/Proof URL", placeholder="https://...")
+        
+        activity_data['tech_stack'] = st.text_input(
+            "Technologies Used*",
+            placeholder="e.g., Django, PostgreSQL, React, AWS"
+        )
+        activity_data['description'] = st.text_area(
+            "Project Description*",
+            placeholder="Describe the project, your contributions, and outcomes...",
+            height=100
+        )
+    
+    elif activity_type == 'volunteer':
+        col1, col2 = st.columns(2)
+        with col1:
+            activity_data['cause'] = st.text_input("Cause/Focus Area*", placeholder="e.g., Education for Underprivileged")
+            activity_data['organization'] = st.text_input("Organization*", placeholder="e.g., Teach For All")
+            activity_data['hours'] = st.number_input("Total Hours", min_value=1, value=10)
+        with col2:
+            activity_data['start_date'] = str(st.date_input("Start Date", datetime.now() - timedelta(days=90)))
+            end_present = st.checkbox("Ongoing")
+            if end_present:
+                activity_data['end_date'] = "Present"
+            else:
+                activity_data['end_date'] = str(st.date_input("End Date", datetime.now()))
+        
+        activity_data['impact_description'] = st.text_area(
+            "Impact & Achievements*",
+            placeholder="Describe the impact of your volunteer work...",
+            height=100
+        )
+    
+    elif activity_type == 'speaking':
+        col1, col2 = st.columns(2)
+        with col1:
+            activity_data['event_name'] = st.text_input("Event Name*", placeholder="e.g., PyConf India 2024")
+            activity_data['topic'] = st.text_input("Talk Topic*", placeholder="e.g., Building Scalable ML Pipelines")
+            activity_data['date'] = str(st.date_input("Date", datetime.now()))
+        with col2:
+            activity_data['audience_size'] = st.number_input("Audience Size", min_value=1, value=50)
+            activity_data['recording_url'] = st.text_input("Recording/Slides URL", placeholder="https://youtube.com/...")
+        
+        activity_data['description'] = st.text_area(
+            "Talk Description",
+            placeholder="Describe your presentation and key takeaways...",
+            height=100
+        )
+    
+    # Add activity button
+    st.markdown("---")
+    if st.button("✅ Add Activity", type="primary", use_container_width=True):
+        # Validate required fields
+        required_filled = True
+        for field in type_info['fields']:
+            if field in ['description', 'tech_stack', 'name', 'organization', 'project_name']:
+                if not activity_data.get(field):
+                    required_filled = False
+                    break
+        
+        if required_filled:
+            # Calculate scores
+            activity_data['impact_score'] = tracker.calculate_impact_score(activity_data)
+            activity_data['credibility_score'] = tracker.calculate_credibility_score(activity_data)
+            activity_data['skills'] = tracker.extract_skills_from_activity(activity_data)
+            activity_data['added_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            
+            st.session_state.activities.append(activity_data)
+            st.success(f"✅ {type_info['emoji']} Activity added successfully! Impact Score: {activity_data['impact_score']}/100")
+            st.rerun()
+        else:
+            st.error("❌ Please fill all required fields (marked with *)")
+
+# Tab 2: Import from Devpost
+with activity_tab2:
+    st.markdown("### 🔗 Import Hackathons from Devpost")
+    st.info("Enter your Devpost username to automatically detect your hackathon projects")
+    
+    devpost_username = st.text_input(
+        "Devpost Username",
+        placeholder="e.g., johndoe",
+        help="Your Devpost profile URL: devpost.com/YOUR_USERNAME"
+    )
+    
+    if st.button("🔍 Scan Devpost Profile", use_container_width=True):
+        if devpost_username:
+            with st.spinner("🔍 Scanning Devpost profile..."):
+                devpost_activities = tracker.scrape_devpost_profile(devpost_username)
+                
+                if devpost_activities:
+                    st.success(f"✅ Found {len(devpost_activities)} hackathon activities!")
+                    
+                    for activity in devpost_activities:
+                        st.markdown(f"**{activity.get('name', 'Hackathon')}**")
+                        st.caption(activity.get('description', 'No description'))
+                        
+                        if st.button(f"Add This Activity", key=f"add_devpost_{devpost_activities.index(activity)}"):
+                            activity['impact_score'] = tracker.calculate_impact_score(activity)
+                            activity['credibility_score'] = tracker.calculate_credibility_score(activity)
+                            activity['skills'] = tracker.extract_skills_from_activity(activity)
+                            activity['added_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                            st.session_state.activities.append(activity)
+                            st.success("✅ Activity added!")
+                            st.rerun()
+                else:
+                    st.warning("⚠️ No hackathon activities detected. Try manual entry or check the username.")
+        else:
+            st.error("❌ Please enter your Devpost username")
+
+# Tab 3: Detect from GitHub
+with activity_tab3:
+    st.markdown("### 🔍 Auto-Detect Activities from GitHub")
+    st.info("We'll scan your GitHub profile for hackathon projects and open-source contributions")
+    
+    github_username_activity = st.text_input(
+        "GitHub Username",
+        placeholder="e.g., torvalds",
+        key="github_activity_detect"
+    )
+    
+    if st.button("🔍 Scan GitHub Profile", key="scan_github_activities", use_container_width=True):
+        if github_username_activity:
+            with st.spinner("🔍 Analyzing GitHub profile..."):
+                # Get GitHub data
+                github_data = analyze_github_profile(github_username_activity)
+                
+                if 'error' not in github_data:
+                    detected_activities = tracker.detect_github_activities(github_data)
+                    
+                    if detected_activities:
+                        st.success(f"✅ Detected {len(detected_activities)} potential hackathon projects!")
+                        
+                        for activity in detected_activities:
+                            with st.expander(f"📦 {activity['project_name']}", expanded=True):
+                                st.markdown(f"**Description:** {activity.get('description', 'No description')}")
+                                st.markdown(f"**Tech:** {activity.get('tech_stack', 'Unknown')}")
+                                st.markdown(f"**URL:** {activity.get('proof_url', 'N/A')}")
+                                
+                                col1, col2 = st.columns(2)
+                                with col1:
+                                    activity['name'] = st.text_input(
+                                        "Hackathon Name",
+                                        value="Hackathon Project",
+                                        key=f"name_{activity['project_name']}"
+                                    )
+                                with col2:
+                                    activity['position'] = st.selectbox(
+                                        "Your Achievement",
+                                        ["Winner", "Top 3", "Finalist", "Participant"],
+                                        key=f"pos_{activity['project_name']}"
+                                    )
+                                
+                                if st.button(f"✅ Add to Activities", key=f"add_github_{activity['project_name']}"):
+                                    activity['impact_score'] = tracker.calculate_impact_score(activity)
+                                    activity['credibility_score'] = tracker.calculate_credibility_score(activity)
+                                    activity['skills'] = tracker.extract_skills_from_activity(activity)
+                                    activity['added_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                                    st.session_state.activities.append(activity)
+                                    st.success("✅ Activity added!")
+                                    st.rerun()
+                    else:
+                        st.info("ℹ️ No hackathon projects detected. Try manual entry or check project descriptions.")
+                else:
+                    st.error(f"❌ {github_data['error']}")
+        else:
+            st.error("❌ Please enter a GitHub username")
+
+# Tab 4: View All Activities
+with activity_tab4:
+    st.markdown("### 📊 All Activities")
+    
+    if st.session_state.activities:
+        # Summary metrics
+        summary = tracker.get_activity_summary(st.session_state.activities)
+        metrics = summary['metrics']
+        
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric("Total Activities", metrics['total_activities'])
+        with col2:
+            st.metric("Impact Score", f"{metrics['impact_score']}/100")
+        with col3:
+            st.metric("Diversity", f"{metrics['diversity_score']}/100")
+        with col4:
+            st.metric("Activity Level", metrics['activity_level'])
+        
+        st.markdown("---")
+        
+        # Filter by type
+        filter_type = st.multiselect(
+            "Filter by Type",
+            options=list(tracker.ACTIVITY_TYPES.keys()),
+            format_func=lambda x: f"{tracker.ACTIVITY_TYPES[x]['emoji']} {tracker.ACTIVITY_TYPES[x]['name']}"
+        )
+        
+        filtered_activities = st.session_state.activities
+        if filter_type:
+            filtered_activities = [a for a in st.session_state.activities if a['type'] in filter_type]
+        
+        # Display activities
+        for idx, activity in enumerate(filtered_activities):
+            type_info = tracker.ACTIVITY_TYPES[activity['type']]
+            
+            with st.expander(
+                f"{type_info['emoji']} {activity.get('name') or activity.get('project_name') or activity.get('organization', 'Activity')} "
+                f"(Impact: {activity.get('impact_score', 0)}/100)",
+                expanded=False
+            ):
+                col1, col2 = st.columns([3, 1])
+                
+                with col1:
+                    # Display all relevant fields
+                    for key, value in activity.items():
+                        if key not in ['type', 'impact_score', 'credibility_score', 'skills', 'added_date', 'detected', 'source']:
+                            if value and value != 'Unknown':
+                                st.markdown(f"**{key.replace('_', ' ').title()}:** {value}")
+                    
+                    # Display extracted skills
+                    if activity.get('skills'):
+                        st.markdown(f"**Skills:** {', '.join(activity['skills'])}")
+                
+                with col2:
+                    st.metric("Impact", f"{activity.get('impact_score', 0)}/100")
+                    st.metric("Credibility", f"{activity.get('credibility_score', 60)}/100")
+                    
+                    if st.button("🗑️ Delete", key=f"delete_{idx}"):
+                        st.session_state.activities.pop(idx)
+                        st.rerun()
+        
+        # Export options
+        st.markdown("---")
+        if st.button("📥 Export All Activities (JSON)", use_container_width=True):
+            import json
+            activities_json = json.dumps(st.session_state.activities, indent=2)
+            st.download_button(
+                "Download JSON",
+                activities_json,
+                "activities.json",
+                "application/json"
+            )
+    else:
+        st.info("📝 No activities added yet. Start by adding your first activity in the 'Add Activity' tab!")
+
+# Tab 5: Analytics & Insights
+with activity_tab5:
+    st.markdown("### 📈 Activity Analytics")
+    
+    if st.session_state.activities:
+        summary = tracker.get_activity_summary(st.session_state.activities)
+        metrics = summary['metrics']
+        achievements = summary['achievements']
+        
+        # Overall statistics
+        st.markdown("#### 📊 Overview")
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            st.metric("Overall Impact Score", f"{metrics['impact_score']}/100")
+            st.caption("Average impact across all activities")
+        
+        with col2:
+            st.metric("Diversity Score", f"{metrics['diversity_score']}/100")
+            st.caption(f"Engaged in {len(metrics['by_type'])} different activity types")
+        
+        with col3:
+            st.metric("Recent Activity", metrics['recent_activities'])
+            st.caption("Activities in last 6 months")
+        
+        # Activity breakdown by type
+        st.markdown("---")
+        st.markdown("#### 📋 Activity Breakdown")
+        
+        breakdown_cols = st.columns(len(metrics['by_type']))
+        for idx, (activity_type, count) in enumerate(metrics['by_type'].items()):
+            with breakdown_cols[idx]:
+                type_info = tracker.ACTIVITY_TYPES.get(activity_type, {})
+                emoji = type_info.get('emoji', '📌')
+                name = type_info.get('name', activity_type.title())
+                st.metric(f"{emoji} {name}", count)
+        
+        # Key achievements
+        st.markdown("---")
+        st.markdown("#### 🏆 Key Achievements")
+        
+        achievement_col1, achievement_col2, achievement_col3, achievement_col4 = st.columns(4)
+        
+        with achievement_col1:
+            if achievements['hackathon_wins'] > 0:
+                st.metric("🏆 Hackathon Wins", achievements['hackathon_wins'])
+            else:
+                st.caption("🏆 No hackathon wins yet")
+        
+        with achievement_col2:
+            if achievements['leadership_roles'] > 0:
+                st.metric("👥 Leadership Roles", achievements['leadership_roles'])
+            else:
+                st.caption("👥 No leadership roles yet")
+        
+        with achievement_col3:
+            if achievements['total_volunteer_hours'] > 0:
+                st.metric("🤝 Volunteer Hours", achievements['total_volunteer_hours'])
+            else:
+                st.caption("🤝 No volunteer hours yet")
+        
+        with achievement_col4:
+            if achievements['conference_talks'] > 0:
+                st.metric("🎤 Conference Talks", achievements['conference_talks'])
+            else:
+                st.caption("🎤 No talks yet")
+        
+        # Skills from activities
+        if summary['skills']:
+            st.markdown("---")
+            st.markdown("#### 💡 Skills Demonstrated")
+            st.markdown("Skills extracted from your activities:")
+            
+            skills_text = ", ".join(summary['skills'][:20])  # Show top 20
+            st.info(f"🎯 {skills_text}")
+            
+            if len(summary['skills']) > 20:
+                st.caption(f"...and {len(summary['skills']) - 20} more skills")
+        
+        # Proof/credibility analysis
+        st.markdown("---")
+        st.markdown("#### ✅ Credibility Analysis")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.metric("Activities with Proof", f"{metrics['proof_percentage']:.0f}%")
+            st.progress(metrics['proof_percentage'] / 100)
+        
+        with col2:
+            if metrics['proof_percentage'] >= 80:
+                st.success("✅ Excellent! Most activities have proof")
+            elif metrics['proof_percentage'] >= 50:
+                st.info("ℹ️ Good, but add more proof URLs")
+            else:
+                st.warning("⚠️ Add proof URLs to increase credibility")
+        
+        # Recommendations
+        st.markdown("---")
+        st.markdown("#### 💡 Recommendations")
+        
+        recommendations = []
+        
+        if metrics['diversity_score'] < 40:
+            recommendations.append("Try different types of activities (hackathons, clubs, freelancing, etc.)")
+        
+        if metrics['recent_activities'] == 0:
+            recommendations.append("Participate in recent activities to show ongoing engagement")
+        
+        if metrics['proof_percentage'] < 60:
+            recommendations.append("Add proof URLs (Devpost, GitHub, LinkedIn) to increase credibility")
+        
+        if achievements['hackathon_wins'] == 0 and any(a['type'] == 'hackathon' for a in st.session_state.activities):
+            recommendations.append("Keep participating in hackathons - wins show technical excellence")
+        
+        if achievements['leadership_roles'] == 0:
+            recommendations.append("Take on leadership roles in clubs to demonstrate teamwork skills")
+        
+        if not recommendations:
+            recommendations.append("Great job! Your activity profile looks strong 🎉")
+        
+        for rec in recommendations:
+            st.markdown(f"• {rec}")
+    
+    else:
+        st.info("📝 Add activities to see detailed analytics and insights!")
+
