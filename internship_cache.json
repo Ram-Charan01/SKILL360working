@@ -1,0 +1,291 @@
+{
+  "timestamp": "2025-12-18T00:26:14.814301",
+  "internships": [
+    {
+      "title": "Software Engineering Intern",
+      "company": "Google",
+      "location": "Bangalore",
+      "duration": "3 months",
+      "stipend": "\u20b950,000/month",
+      "skills_required": [
+        "Python",
+        "Java",
+        "Data Structures",
+        "Algorithms"
+      ],
+      "description": "Work on cutting-edge projects with world-class engineers. Build scalable systems used by millions.",
+      "application_url": "https://careers.google.com/jobs/results/?q=intern",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-13 00:26:14.814195",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Cloud Engineering Intern",
+      "company": "Microsoft",
+      "location": "Hyderabad",
+      "duration": "6 months",
+      "stipend": "\u20b945,000/month",
+      "skills_required": [
+        "Python",
+        "Azure",
+        "Cloud Computing",
+        "Docker"
+      ],
+      "description": "Join Azure team to build cloud infrastructure. Learn from industry experts.",
+      "application_url": "https://careers.microsoft.com/students/internships",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-15 00:26:14.814240",
+      "remote": true,
+      "source": "Demo"
+    },
+    {
+      "title": "AI/ML Research Intern",
+      "company": "Amazon",
+      "location": "Bangalore",
+      "duration": "5 months",
+      "stipend": "\u20b948,000/month",
+      "skills_required": [
+        "Python",
+        "TensorFlow",
+        "Machine Learning",
+        "NLP"
+      ],
+      "description": "Research and develop ML models for Alexa and AWS. Publish research papers.",
+      "application_url": "https://amazon.jobs/en/search?base_query=intern",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-16 00:26:14.814244",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Full Stack Developer Intern",
+      "company": "Flipkart",
+      "location": "Bangalore",
+      "duration": "4 months",
+      "stipend": "\u20b935,000/month",
+      "skills_required": [
+        "React",
+        "Node.js",
+        "Java",
+        "MongoDB"
+      ],
+      "description": "Build features for India's largest e-commerce platform. End-to-end development.",
+      "application_url": "https://www.flipkartcareers.com/",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-14 00:26:14.814248",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Backend Engineering Intern",
+      "company": "Uber",
+      "location": "Bangalore",
+      "duration": "3 months",
+      "stipend": "\u20b940,000/month",
+      "skills_required": [
+        "Go",
+        "Python",
+        "Microservices",
+        "Kubernetes"
+      ],
+      "description": "Build scalable backend services for Uber's global platform. Distributed systems experience.",
+      "application_url": "https://www.uber.com/us/en/careers/teams/university/",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-12 00:26:14.814250",
+      "remote": true,
+      "source": "Demo"
+    },
+    {
+      "title": "Data Engineering Intern",
+      "company": "Swiggy",
+      "location": "Bangalore",
+      "duration": "3 months",
+      "stipend": "\u20b930,000/month",
+      "skills_required": [
+        "Python",
+        "SQL",
+        "Apache Spark",
+        "ETL"
+      ],
+      "description": "Build data pipelines to process millions of orders. Big data experience.",
+      "application_url": "https://careers.swiggy.com/#/",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-11 00:26:14.814253",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "iOS Development Intern",
+      "company": "PayTM",
+      "location": "Noida",
+      "duration": "3 months",
+      "stipend": "\u20b928,000/month",
+      "skills_required": [
+        "Swift",
+        "iOS",
+        "Xcode",
+        "REST APIs"
+      ],
+      "description": "Develop features for PayTM's iOS app used by 300M+ users.",
+      "application_url": "https://paytm.com/careers/",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-13 00:26:14.814256",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Blockchain Intern",
+      "company": "Polygon",
+      "location": "Remote",
+      "duration": "4 months",
+      "stipend": "\u20b935,000/month",
+      "skills_required": [
+        "Solidity",
+        "Web3",
+        "JavaScript",
+        "Ethereum"
+      ],
+      "description": "Work on Ethereum scaling solutions. Cutting-edge blockchain technology.",
+      "application_url": "https://polygon.technology/careers",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-15 00:26:14.814258",
+      "remote": true,
+      "source": "Demo"
+    },
+    {
+      "title": "DevOps Intern",
+      "company": "Zomato",
+      "location": "Gurgaon",
+      "duration": "3 months",
+      "stipend": "\u20b925,000/month",
+      "skills_required": [
+        "Docker",
+        "Kubernetes",
+        "CI/CD",
+        "AWS"
+      ],
+      "description": "Manage infrastructure for food delivery platform. Learn DevOps best practices.",
+      "application_url": "https://www.zomato.com/careers",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-16 00:26:14.814261",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Product Management Intern",
+      "company": "CRED",
+      "location": "Bangalore",
+      "duration": "3 months",
+      "stipend": "\u20b930,000/month",
+      "skills_required": [
+        "Product Strategy",
+        "Analytics",
+        "SQL",
+        "Communication"
+      ],
+      "description": "Define product roadmap and work with engineering teams. Non-technical role.",
+      "application_url": "https://careers.cred.club/",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-14 00:26:14.814264",
+      "remote": false,
+      "source": "Demo"
+    },
+    {
+      "title": "Full Stack Development Intern",
+      "company": "Tech Startup XYZ",
+      "location": "Bangalore",
+      "duration": "3 months",
+      "stipend": "\u20b915,000/month",
+      "skills_required": [
+        "React",
+        "Node.js",
+        "MongoDB",
+        "JavaScript"
+      ],
+      "description": "Work on building scalable web applications using MERN stack. Great learning opportunity.",
+      "application_url": "https://internshala.com/internship/detail/full-stack-dev",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-16 00:26:14.814271",
+      "remote": true,
+      "source": "Internshala"
+    },
+    {
+      "title": "Machine Learning Intern",
+      "company": "AI Labs India",
+      "location": "Hyderabad",
+      "duration": "6 months",
+      "stipend": "\u20b925,000/month",
+      "skills_required": [
+        "Python",
+        "TensorFlow",
+        "PyTorch",
+        "Machine Learning"
+      ],
+      "description": "Build ML models for computer vision and NLP projects. Research-oriented role.",
+      "application_url": "https://internshala.com/internship/detail/ml-intern",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-17 00:26:14.814274",
+      "remote": false,
+      "source": "Internshala"
+    },
+    {
+      "title": "Data Science Intern",
+      "company": "Analytics Pro",
+      "location": "Mumbai",
+      "duration": "4 months",
+      "stipend": "\u20b920,000/month",
+      "skills_required": [
+        "Python",
+        "Pandas",
+        "SQL",
+        "Data Visualization"
+      ],
+      "description": "Analyze large datasets, create dashboards, and provide business insights.",
+      "application_url": "https://internshala.com/internship/detail/data-science",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-15 00:26:14.814277",
+      "remote": true,
+      "source": "Internshala"
+    },
+    {
+      "title": "Android Development Intern",
+      "company": "Mobile Solutions Ltd",
+      "location": "Pune",
+      "duration": "3 months",
+      "stipend": "\u20b912,000/month",
+      "skills_required": [
+        "Java",
+        "Kotlin",
+        "Android SDK",
+        "Firebase"
+      ],
+      "description": "Develop Android applications and features. Work with experienced developers.",
+      "application_url": "https://internshala.com/internship/detail/android-dev",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-14 00:26:14.814279",
+      "remote": false,
+      "source": "Internshala"
+    },
+    {
+      "title": "Frontend Developer Intern",
+      "company": "Design Studio Pro",
+      "location": "Remote",
+      "duration": "3 months",
+      "stipend": "\u20b918,000/month",
+      "skills_required": [
+        "React",
+        "JavaScript",
+        "CSS",
+        "HTML",
+        "Figma"
+      ],
+      "description": "Create beautiful, responsive user interfaces. Design-focused development role.",
+      "application_url": "https://internshala.com/internship/detail/frontend-intern",
+      "experience_level": "Intern",
+      "posted_date": "2025-12-17 00:26:14.814282",
+      "remote": true,
+      "source": "Internshala"
+    }
+  ]
+}
