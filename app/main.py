@@ -42,6 +42,7 @@ from certificate_analyzer import (
 from activity_tracker import get_activity_tracker, ActivityTracker, format_activity_for_display
 from internship_scraper import get_internship_scraper
 from internship_matcher import get_internship_matcher
+from career_score_calculator import get_career_score_calculator
 # Lazy import for NER to avoid Python 3.14 compatibility issues with spaCy
 # Will be imported only when needed and if compatible
 
@@ -109,6 +110,192 @@ st.markdown('''
     <span style="font-size:1.2em; color:white; font-weight:500;">AI-powered assistant for resume optimization, job matching, and career growth</span>
 </div>
 ''', unsafe_allow_html=True)
+
+# =====================================================
+# 🎯 HOLISTIC CAREER SCORE DASHBOARD
+# =====================================================
+
+# Initialize session state for career score
+if 'show_career_score' not in st.session_state:
+    st.session_state.show_career_score = False
+if 'career_score_data' not in st.session_state:
+    st.session_state.career_score_data = None
+
+# Calculate Career Score button
+col_score_btn, col_score_info = st.columns([1, 3])
+
+with col_score_btn:
+    if st.button("🎯 Calculate Career Score", type="primary", use_container_width=True):
+        st.session_state.show_career_score = True
+
+with col_score_info:
+    st.markdown("**Get your comprehensive career score (0-1000) based on all factors**")
+
+# Display Career Score if calculated
+if st.session_state.show_career_score:
+    with st.spinner("🔄 Calculating your holistic career score..."):
+        calculator = get_career_score_calculator()
+        
+        # Gather all profile data
+        profile_data = {
+            'resume_data': {
+                'ats_score': st.session_state.get('ats_score', 0),
+                'skills': list(st.session_state.get('resume_skills', set())),
+                'text': st.session_state.get('resume_text', '')
+            },
+            'github_data': st.session_state.get('github_analysis', {}),
+            'certificates': st.session_state.get('validated_certificates', []),
+            'activities': st.session_state.get('activities', []),
+            'activity_summary': None,
+            'portfolio_analysis': st.session_state.get('portfolio_analysis', {}),
+            'interview_data': {
+                'evaluations': st.session_state.get('interview_evaluations', []),
+                'readiness_score': 0
+            },
+            'progress_data': progress_summary
+        }
+        
+        # Get activity summary if activities exist
+        if st.session_state.get('activities'):
+            tracker = get_activity_tracker()
+            profile_data['activity_summary'] = tracker.get_activity_summary(st.session_state.activities)
+        
+        # Calculate score
+        score_result = calculator.calculate_career_score(profile_data)
+        st.session_state.career_score_data = score_result
+    
+    # Display the score dashboard
+    if st.session_state.career_score_data:
+        score_data = st.session_state.career_score_data
+        
+        # Main score display
+        st.markdown("---")
+        st.markdown("## 🎯 Your Holistic Career Score")
+        
+        # Big score card
+        score_col1, score_col2, score_col3 = st.columns([2, 2, 2])
+        
+        with score_col1:
+            st.markdown(f"""
+            <div style="text-align: center; padding: 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 15px; margin: 10px 0;">
+                <div style="font-size: 4em; color: white; font-weight: bold;">{score_data['total_score']}</div>
+                <div style="font-size: 1.5em; color: white; opacity: 0.9;">/ {score_data['max_score']}</div>
+                <div style="font-size: 1.2em; color: white; margin-top: 10px;">{score_data['label']}</div>
+            </div>
+            """, unsafe_allow_html=True)
+        
+        with score_col2:
+            st.metric("Your Percentile", f"Top {100-score_data['percentile']}%", 
+                     f"Better than {score_data['percentile']}% of candidates")
+            st.metric("Trend", score_data['trend'])
+            
+        with score_col3:
+            next_milestone = score_data['next_milestone']
+            st.metric("Next Milestone", f"{next_milestone['milestone']} pts",
+                     f"{next_milestone['points_needed']} points to go")
+            st.caption(f"⏱️ Estimated: {next_milestone.get('estimated_time', 'N/A')}")
+        
+        # Component breakdown
+        st.markdown("---")
+        st.markdown("### 📊 Score Breakdown by Component")
+        
+        components = score_data['components']
+        
+        # Visual progress bars
+        for component_key, component_data in components.items():
+            component_name = component_key.replace('_', ' ').title()
+            score = component_data['score']
+            max_score = component_data['max']
+            percentage = component_data['percentage']
+            
+            # Color code based on percentage
+            if percentage >= 80:
+                color = "#10b981"  # Green
+                emoji = "✅"
+            elif percentage >= 60:
+                color = "#f59e0b"  # Yellow
+                emoji = "🟡"
+            else:
+                color = "#ef4444"  # Red
+                emoji = "🔴"
+            
+            col1, col2 = st.columns([3, 1])
+            
+            with col1:
+                st.markdown(f"**{emoji} {component_name}**")
+                st.progress(percentage / 100)
+            
+            with col2:
+                st.metric("", f"{score}/{max_score}", f"{percentage}%")
+        
+        # Recommendations
+        if score_data['recommendations']:
+            st.markdown("---")
+            st.markdown("### 💡 Personalized Recommendations")
+            st.markdown("**Top actions to boost your score:**")
+            
+            for idx, rec in enumerate(score_data['recommendations'], 1):
+                with st.expander(f"{idx}. {rec['title']} - {rec['impact']} potential", expanded=(idx==1)):
+                    st.markdown(f"**Difficulty:** {rec['difficulty']}")
+                    st.markdown("**Actions:**")
+                    for action in rec['actions']:
+                        st.markdown(f"- {action}")
+        
+        # Score history
+        if len(score_data['history']) > 1:
+            st.markdown("---")
+            st.markdown("### 📈 Score History")
+            
+            history = score_data['history']
+            
+            col1, col2 = st.columns([3, 1])
+            
+            with col1:
+                # Simple text display of history
+                st.markdown("**Recent Scores:**")
+                for entry in reversed(history[-5:]):
+                    date = entry['date'][:10]
+                    score = entry['score']
+                    st.markdown(f"- {date}: **{score}** points")
+            
+            with col2:
+                if len(history) >= 2:
+                    first_score = history[0]['score']
+                    last_score = history[-1]['score']
+                    growth = last_score - first_score
+                    
+                    st.metric("Total Growth", f"+{growth} pts" if growth > 0 else f"{growth} pts",
+                             f"From {first_score} to {last_score}")
+        
+        # Comparison insights
+        st.markdown("---")
+        st.markdown("### 🎯 What This Means")
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.info(f"**{score_data['description']}**")
+            st.markdown(f"Your score of **{score_data['total_score']}** puts you in the **top {100-score_data['percentile']}%** of candidates.")
+            
+        with col2:
+            st.success("**Why Holistic Scoring?**")
+            st.markdown("""
+            Unlike traditional resume screening, your career score considers:
+            - ✅ Resume quality & ATS compatibility
+            - ✅ Technical skills & diversity
+            - ✅ Real projects & GitHub portfolio
+            - ✅ Professional certifications
+            - ✅ Hackathons, leadership, activities
+            - ✅ Interview preparation
+            - ✅ Career growth trajectory
+            """)
+        
+        # Collapse button
+        if st.button("🔼 Hide Career Score", use_container_width=True):
+            st.session_state.show_career_score = False
+            st.rerun()
+        
+        st.markdown("---")
 
 # Progress Tracking Dashboard
 progress_tracker = get_progress_tracker()
